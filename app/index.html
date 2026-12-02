@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cafétéria — Gestion</title>
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- html2pdf.js CDN for direct PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['Poppins','sans-serif']},colors:{
+      espresso:{950:'#141414',900:'#1b1b1b',850:'#2b2b2b',800:'#333333',700:'#444444'},
+      sand:{100:'#f3f3f3',200:'#e2e2e2',300:'#c4c4c4',400:'#9a9a9a',500:'#7a7a7a'},
+      gold:{300:'#f0a070',400:'#e8864a',500:'#e07230',600:'#c75f22'},
+      emeraldSoft:{400:'#4DB6AC',500:'#2A9D8F'},coral:{400:'#F28B72',500:'#E76F51'}},
+      boxShadow:{glass:'none',goldGlow:'none'}}}};
+  </script>
+  <style>
+    body{background:#1b1b1b;color:#f3f3f3;overflow-x:hidden}
+    .glass-panel{background:#2b2b2b;border:1px solid #383838}
+    .ticket-panel{background:#303030;border:1px solid #3a3a3a}
+    .product-card{background:#323232;border:1px solid #3a3a3a;transition:transform .2s,border-color .2s}
+    .product-card:hover:not(.out-of-stock){transform:translateY(-2px);border-color:#e07230}
+    .product-card.out-of-stock{opacity:.5;cursor:not-allowed}
+    .btn-gold{background:#e07230;color:#fff;transition:filter .15s,transform .15s}
+    .btn-gold:hover:not(:disabled){filter:brightness(1.08)}
+    .btn-gold:active:not(:disabled){transform:scale(.985)}
+    .cat-pill.sel{background:#4a2f20;border-color:#e07230;color:#f3f3f3}
+    #sidebar{position:fixed;left:0;top:0;bottom:0;width:76px;background:#222;z-index:40;display:flex;flex-direction:column;align-items:center;gap:18px;padding:20px 0;border-right:1px solid #2f2f2f}
+    #sidebar .logo{width:44px;height:44px;border-radius:12px;background:#444;display:grid;place-items:center;color:#e07230}
+    #sidebar nav{display:flex;flex-direction:column;gap:8px;width:100%;padding:0 8px}
+    .nav-btn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px;border-radius:12px;font-size:9.5px;line-height:1.1;position:relative;color:#8a8a8a;text-align:center}
+    .nav-btn.bg-gold-500{background:#4a2f20 !important;color:#e07230 !important;box-shadow:none !important}
+    .nav-btn svg{width:22px;height:22px}
+    @media(max-width:1023px){#sidebar{top:auto;width:100%;height:64px;flex-direction:row;justify-content:center;padding:6px;border-right:0;border-top:1px solid #333;padding-bottom:env(safe-area-inset-bottom,0px);height:calc(64px + env(safe-area-inset-bottom,0px))}#sidebar .logo{display:none}#sidebar nav{flex-direction:row;padding:0}.nav-btn{flex:1}body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}}
+    ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:#1b1b1b}::-webkit-scrollbar-thumb{background:#444;border-radius:9999px}::-webkit-scrollbar-thumb:hover{background:#e07230}
+    @media print{.no-print{display:none !important}body{background:#fff !important;color:#141414 !important}#reportModal{position:static !important;background:transparent !important;padding:0 !important}#reportModalContent{box-shadow:none !important;border:none !important;max-height:none !important;background:#fff !important;color:#141414 !important}}
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-gold-500/30 selection:text-gold-300">
+  <!-- Subtle Transparent Café Background Layers -->
+    
+  <aside id="sidebar" class="no-print">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg></div>
+    <nav aria-label="Navigation principale"><button data-tab="caisse" class="nav-btn text-sand-400 transition-all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Caisse</span></button><button data-tab="stock" class="nav-btn text-sand-400 transition-all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span>Stock</span><span id="stockAlertBadge" class="hidden absolute top-1 right-3 px-1.5 text-[9px] font-bold rounded-full bg-coral-500 text-white tabular-nums">0</span></button><button data-tab="ventes" class="nav-btn text-sand-400 transition-all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Ventes</span></button><button data-tab="dashboard" class="nav-btn text-sand-400 transition-all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Tableau</span></button><button data-tab="reglages" class="nav-btn text-sand-400 transition-all"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Réglages</span></button></nav>
+  </aside>
+  <div class="lg:pl-[76px] flex-1 flex flex-col min-w-0">
+  <header class="px-3 sm:px-6 pt-5 no-print">
+    <div class="max-w-[1620px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="font-semibold text-lg sm:text-xl">Welcome to <span id="brandCafeName">Cafétéria</span></h1>
+        <p id="headerDateText" class="text-xs text-sand-400 capitalize"></p>
+      </div>
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-espresso-850 text-xs text-sand-300 tabular-nums">
+          <span class="w-2 h-2 rounded-full bg-emeraldSoft-500"></span>
+          <span>Total : <strong id="headerOrdersCount" class="text-sand-100">0</strong> commandes</span>
+        </div>
+        <button id="openReportBtn" type="button" class="px-3.5 py-2 rounded-xl bg-espresso-850 hover:bg-espresso-800 text-xs font-semibold text-gold-400 transition-all">Rapport</button>
+        <button id="lockBtn" type="button" title="Verrouiller" aria-label="Verrouiller" class="p-2 rounded-xl bg-espresso-850 hover:bg-espresso-800 text-gold-400 transition-all"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+        <div class="relative">
+          <button id="notifBellBtn" type="button" aria-label="Notifications de stock" class="relative p-2 rounded-xl bg-espresso-850 hover:bg-espresso-800 text-gold-400 transition-all">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notifDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-coral-500"></span>
+          </button>
+          <div id="notifDropdown" class="hidden absolute right-0 mt-2 w-80 glass-panel rounded-2xl p-4 z-50 shadow-2xl">
+            <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/10">
+              <span class="text-xs font-bold uppercase tracking-wider text-gold-400">Alertes &amp; Activité</span>
+              <button id="closeNotifBtn" class="text-xs text-sand-400 hover:text-sand-100">Fermer</button>
+            </div>
+            <div id="notifList" class="space-y-2 max-h-60 overflow-y-auto text-xs text-sand-300"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pl-1"><div class="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-500 to-gold-600 flex items-center justify-center text-sm">👤</div><div class="hidden md:block leading-tight"><div class="text-[10px] text-sand-400">Admin</div><div class="text-xs font-semibold">Caisse</div></div></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="relative z-10 flex-1 max-w-[1620px] w-full mx-auto px-3 sm:px-6 py-6">
+
+    <!-- ==================== TAB 1: CAISSE (POS) ==================== -->
+    <section id="tab-caisse" class="tab-panel grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <!-- Left / Center Catalog Column -->
+      <div class="xl:col-span-8 space-y-5">
+        <!-- Search Input -->
+        <div class="glass-panel rounded-2xl p-2 flex items-center gap-3 focus-within:border-gold-400/50 transition-colors">
+          <div class="pl-3 text-sand-400">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </div>
+          <input
+            id="posSearchInput"
+            type="text"
+            placeholder="Rechercher un produit (café, thé, croissant, tiramisu...)"
+            class="w-full bg-transparent text-sm text-sand-100 placeholder-sand-500 focus:outline-none py-1.5"
+          />
+          <button id="clearSearchBtn" type="button" class="hidden px-2.5 py-1 rounded-lg text-xs text-sand-400 hover:text-sand-100 hover:bg-espresso-800">Effacer</button>
+        </div>
+
+        <!-- Category Pills Strip -->
+        <div id="categoryStrip" class="flex items-stretch gap-3 overflow-x-auto pb-1.5">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+        <!-- Product Cards Grid -->
+        <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Right Digital Order Ticket / Cart Column -->
+      <aside class="xl:col-span-4 xl:sticky xl:top-24 ticket-panel rounded-3xl p-5 sm:p-6 space-y-5">
+        <!-- Ticket Header -->
+        <div class="flex items-center justify-between border-b border-white/10 pb-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Ticket en cours</span>
+            <h2 id="cartOrderTitle" class="font-extrabold text-xl text-sand-100 mt-0.5 tabular-nums">Commande n°1</h2>
+          </div>
+          <span id="cartItemsBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-espresso-850 text-sand-300 border border-white/10 tabular-nums">0 article</span>
+        </div>
+
+        <!-- Service Type Segmented Control -->
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-espresso-950 border border-white/10 gap-1">
+          <button type="button" data-order-type="Sur place" class="order-type-btn active py-2 rounded-lg text-xs font-bold transition-all">Sur place</button>
+          <button type="button" data-order-type="À emporter" class="order-type-btn py-2 rounded-lg text-xs font-bold text-sand-400 hover:text-sand-100 transition-all">À emporter</button>
+        </div>
+
+        <!-- Table Input -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div id="tableFieldWrapper" class="sm:col-span-12 transition-opacity">
+            <label for="tableNumInput" class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1.5">Table</label>
+            <input
+              id="tableNumInput"
+              type="text"
+              placeholder="N°"
+              class="w-full px-3.5 py-2 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60 tabular-nums"
+            />
+          </div>
+        </div>
+
+        <!-- Cart Line Items -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sand-400">Articles</span>
+          </div>
+          <div id="cartItemsList" class="min-h-[140px] max-h-[300px] overflow-y-auto rounded-2xl bg-espresso-950/75 border border-white/5 p-3 space-y-2.5">
+            <div id="emptyCartPlaceholder" class="h-28 flex flex-col items-center justify-center text-center text-sand-500 text-xs gap-1.5">
+              <svg class="w-6 h-6 text-sand-500/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
+              </svg>
+              <span>Touchez un produit pour l’ajouter au ticket.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Totals & Checkout CTAs -->
+        <div class="border-t border-white/10 pt-4 space-y-4">
+          <div class="space-y-1.5 text-xs text-sand-400 tabular-nums">
+            <div class="flex justify-between">
+              <span>Sous-total</span>
+              <span id="cartSubtotal" class="text-sand-200 font-semibold">0 DA</span>
+            </div>
+          </div>
+
+          <div class="flex items-baseline justify-between pt-1">
+            <span class="font-bold text-base text-sand-200">Total à payer</span>
+            <span id="cartTotal" class="font-extrabold text-2xl sm:text-3xl text-gold-400 tabular-nums">0 DA</span>
+          </div>
+
+          <div class="space-y-2.5 pt-1">
+            <button id="payCashBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl btn-gold font-extrabold text-sm flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12" rx="2" />
+                <circle cx="12" cy="12" r="2" />
+                <path d="M6 12h.01M18 12h.01" />
+              </svg>
+              <span>Encaisser en espèces</span>
+            </button>
+
+            <button id="payCardBtn" type="button" class="w-full py-3 px-4 rounded-2xl bg-espresso-850 hover:bg-espresso-800 border border-white/15 hover:border-gold-400/40 text-sand-100 font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+              <svg class="w-4 h-4 text-gold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
+                <line x1="1" y1="10" x2="23" y2="10" />
+              </svg>
+              <span>Encaisser par carte</span>
+            </button>
+
+            <button id="clearCartBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-transparent hover:bg-coral-500/10 border border-transparent hover:border-coral-500/30 text-sand-400 hover:text-coral-400 font-semibold text-xs transition-all">
+              Vider la commande
+            </button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== TAB 2: STOCK & INVENTORY ==================== -->
+    <section id="tab-stock" class="tab-panel hidden space-y-6">
+      <!-- Add Product Form Card -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Catalogue</span>
+            <h2 class="font-extrabold text-xl text-sand-100">Ajouter un produit</h2>
+          </div>
+          <p class="text-xs text-sand-400">Les modifications mettent à jour la caisse instantanément.</p>
+        </div>
+
+        <form id="addProductForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-3">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Nom</label>
+            <input id="newProdName" type="text" required placeholder="Ex: Latte vanille" class="w-full px-3.5 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Catégorie</label>
+            <input id="newProdCategory" list="categorySuggestions" type="text" required placeholder="Boissons chaudes" class="w-full px-3.5 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60" />
+            <datalist id="categorySuggestions">
+              <option value="Boissons chaudes"></option>
+              <option value="Boissons froides"></option>
+              <option value="Viennoiserie"></option>
+              <option value="Snacks"></option>
+              <option value="Desserts"></option>
+            </datalist>
+          </div>
+          <div class="lg:col-span-1">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Coût</label>
+            <input id="newProdCost" type="number" min="0" step="any" required placeholder="80" class="w-full px-3 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60" />
+          </div>
+          <div class="lg:col-span-1">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Prix de vente</label>
+            <input id="newProdPrice" type="number" min="1" step="any" required placeholder="150" class="w-full px-3 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60 tabular-nums" />
+          </div>
+          <div class="lg:col-span-1">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Bénéfice</label>
+            <input id="newProdProfit" type="number" step="any" placeholder="70" class="w-full px-3 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60" />
+            <p id="newProdMargin" class="text-[10px] text-sand-400 mt-1 h-3"></p>
+          </div>
+          <div class="lg:col-span-1">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Stock</label>
+            <input id="newProdStock" type="number" min="0" required placeholder="25" class="w-full px-3 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60 tabular-nums" />
+          </div>
+          <div class="lg:col-span-1">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Seuil</label>
+            <input id="newProdThreshold" type="number" min="0" value="5" required class="w-full px-3 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 focus:outline-none focus:border-gold-400/60 tabular-nums" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Icône / Visuel</label>
+            <select id="newProdIcon" class="w-full px-3 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 focus:outline-none focus:border-gold-400/60">
+              <option value="auto">Auto (par catégorie)</option>
+              <option value="coffee">Café / Boisson chaude</option>
+              <option value="cold">Boisson fraîche</option>
+              <option value="croissant">Viennoiserie</option>
+              <option value="pizza">Snack / Pizza</option>
+              <option value="cake">Dessert / Pâtisserie</option>
+            </select>
+          </div>
+          <div class="lg:col-span-1">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-sand-400 mb-1">Photo</label>
+            <label class="cursor-pointer w-full px-3 py-2.5 rounded-xl bg-espresso-950 hover:bg-espresso-800 border border-white/10 text-xs font-semibold text-sand-300 flex items-center justify-center gap-1.5 transition-colors">
+              <svg class="w-3.5 h-3.5 text-gold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <span id="newProdPhotoLabel">Photo</span>
+              <input id="newProdPhotoInput" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <div class="lg:col-span-1">
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl btn-gold font-extrabold text-sm">Ajouter</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Inventory Table Card -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Inventaire</span>
+            <h2 class="font-extrabold text-xl text-sand-100">Produits et stock</h2>
+          </div>
+          <input id="stockFilterInput" type="text" placeholder="Filtrer par nom ou catégorie..." class="w-full sm:w-72 px-3.5 py-2 rounded-xl bg-espresso-950 border border-white/10 text-xs text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60" />
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-white/10">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-espresso-950/90 text-[11px] font-bold uppercase tracking-wider text-sand-400 border-b border-white/10">
+                <th class="py-3.5 px-4">Produit</th>
+                <th class="py-3.5 px-4">Catégorie</th>
+                <th class="py-3.5 px-4">Photo</th>
+                <th class="py-3.5 px-4">Icône</th>
+                <th class="py-3.5 px-4">Coût</th>
+                <th class="py-3.5 px-4">Prix vente</th>
+                <th class="py-3.5 px-4">Bénéfice</th>
+                <th class="py-3.5 px-4">Stock</th>
+                <th class="py-3.5 px-4">Seuil</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody" class="divide-y divide-white/5 tabular-nums">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: VENTES (SALES HISTORY) ==================== -->
+    <section id="tab-ventes" class="tab-panel hidden space-y-6">
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Historique</span>
+            <h2 class="font-extrabold text-xl text-sand-100">Journal des ventes</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="salesFilterPayment" class="px-3.5 py-2 rounded-xl bg-espresso-950 border border-white/10 text-xs font-semibold text-sand-200 focus:outline-none focus:border-gold-400/60">
+              <option value="all">Tous les paiements</option>
+              <option value="Espèces">Espèces</option>
+              <option value="Carte">Carte</option>
+            </select>
+            <select id="salesFilterType" class="px-3.5 py-2 rounded-xl bg-espresso-950 border border-white/10 text-xs font-semibold text-sand-200 focus:outline-none focus:border-gold-400/60">
+              <option value="all">Tous les services</option>
+              <option value="Sur place">Sur place</option>
+              <option value="À emporter">À emporter</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-white/10">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-espresso-950/90 text-[11px] font-bold uppercase tracking-wider text-sand-400 border-b border-white/10">
+                <th class="py-3.5 px-4">N°</th>
+                <th class="py-3.5 px-4">Heure</th>
+                <th class="py-3.5 px-4">Service</th>
+                <th class="py-3.5 px-4">Articles</th>
+                <th class="py-3.5 px-4">Paiement</th>
+                <th class="py-3.5 px-4 text-right">Total</th>
+                <th class="py-3.5 px-4 text-right">Bénéfice</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="salesTableBody" class="divide-y divide-white/5 tabular-nums">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: TABLEAU DE BORD ==================== -->
+    <section id="tab-dashboard" class="tab-panel hidden space-y-6">
+      <!-- Equal KPI Cards with SVG Sparklines -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+        <div class="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs font-semibold text-sand-400">Chiffre d'affaires du jour</span>
+              <p id="kpiTodayRevenue" class="font-extrabold text-2xl text-emeraldSoft-400 mt-1">0 DA</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emeraldSoft-500/15 text-emeraldSoft-400">Jour</span>
+          </div>
+          <svg id="sparklineRevenue" class="w-full h-10 text-emeraldSoft-400" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs font-semibold text-sand-400">Bénéfice net du jour</span>
+              <p id="kpiNetResult" class="font-extrabold text-2xl text-gold-400 mt-1">0 DA</p>
+            </div>
+            <span id="kpiExpensesSub" class="text-[11px] font-semibold text-coral-400">Dépenses: 0 DA</span>
+          </div>
+          <svg id="sparklineNet" class="w-full h-10 text-gold-400" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs font-semibold text-sand-400">Commandes & Panier moyen</span>
+              <p id="kpiOrdersAvg" class="font-extrabold text-2xl text-sand-100 mt-1">0 <span class="text-xs font-semibold text-sand-400">• Moy. 0 DA</span></p>
+            </div>
+            <span id="kpiPaymentSplit" class="text-[11px] font-semibold text-sand-400">Esp. 0 • Carte 0</span>
+          </div>
+          <svg id="sparklineOrders" class="w-full h-10 text-sand-300" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <span class="text-xs font-semibold text-sand-400">Chiffre d'affaires cumulé</span>
+              <p id="kpiTotalRevenue" class="font-extrabold text-2xl text-sand-100 mt-1">0 DA</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-gold-400/15 text-gold-300">Global</span>
+          </div>
+          <svg id="sparklineGlobal" class="w-full h-10 text-gold-300" viewBox="0 0 200 40" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
+        <div class="glass-panel rounded-3xl p-5"><span class="text-xs font-semibold text-sand-400">Coût d'achat du jour</span><p id="kpiTodayCost" class="font-extrabold text-2xl text-coral-400 mt-1">0 DA</p><span id="kpiCostSub" class="text-[11px] font-semibold text-sand-400">Marchandises vendues</span></div>
+        <div class="glass-panel rounded-3xl p-5"><span class="text-xs font-semibold text-sand-400">Bénéfice brut du jour</span><p id="kpiTodayGross" class="font-extrabold text-2xl text-emeraldSoft-400 mt-1">0 DA</p><span id="kpiMarginSub" class="text-[11px] font-semibold text-sand-400">Marge 0 %</span></div>
+        <div class="glass-panel rounded-3xl p-5"><span class="text-xs font-semibold text-sand-400">Bénéfice brut cumulé</span><p id="kpiTotalProfit" class="font-extrabold text-2xl text-gold-400 mt-1">0 DA</p><span id="kpiTotalMargin" class="text-[11px] font-semibold text-sand-400">Marge 0 %</span></div>
+        </div>
+
+      <!-- Daily Expenses Card -->
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Charges opérationnelles</span>
+          <h2 class="font-extrabold text-xl text-sand-100">Dépenses du jour</h2>
+        </div>
+
+        <form id="addExpenseForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <input id="expenseLabelInput" type="text" required placeholder="Libellé (lait, gaz, gobelets, maintenance...)" class="sm:col-span-6 px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60" />
+          <input id="expenseAmountInput" type="number" min="1" required placeholder="Montant (DA)" class="sm:col-span-3 px-4 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 placeholder-sand-500 focus:outline-none focus:border-gold-400/60 tabular-nums" />
+          <button type="submit" class="sm:col-span-3 py-2.5 px-4 rounded-xl btn-gold font-extrabold text-sm">Ajouter la dépense</button>
+        </form>
+
+        <div id="expensesList" class="divide-y divide-white/5 text-sm tabular-nums">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+
+      <!-- Top Selling & Restock Alerts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-3">
+          <h3 class="font-extrabold text-lg text-sand-100">Produits les plus vendus aujourd'hui</h3>
+          <div id="topProductsList" class="space-y-2.5 text-sm tabular-nums"></div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-5 sm:p-6 space-y-3">
+          <h3 class="font-extrabold text-lg text-sand-100">Stock à réapprovisionner</h3>
+          <div id="lowStockList" class="space-y-2.5 text-sm tabular-nums"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: RÉGLAGES ==================== -->
+    <section id="tab-reglages" class="tab-panel hidden max-w-4xl mx-auto space-y-6">
+      <div class="glass-panel rounded-3xl p-6 space-y-5">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Configuration</span>
+          <h2 class="font-extrabold text-xl text-sand-100">Paramètres de l'établissement</h2>
+        </div>
+
+        <form id="settingsForm" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-sand-400 mb-1.5">Nom de la cafétéria</label>
+            <input id="settingCafeName" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 focus:outline-none focus:border-gold-400/60" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-sand-400 mb-1.5">Devise</label>
+            <input id="settingCurrency" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 focus:outline-none focus:border-gold-400/60" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-sand-400 mb-1.5">Seuil d'alerte par défaut</label>
+            <input id="settingDefaultThreshold" type="number" min="0" required class="w-full px-3.5 py-2.5 rounded-xl bg-espresso-950 border border-white/10 text-sm text-sand-100 focus:outline-none focus:border-gold-400/60 tabular-nums" />
+          </div>
+          <div class="sm:col-span-3 pt-2">
+            <button type="submit" class="px-6 py-2.5 rounded-xl btn-gold font-extrabold text-sm">Enregistrer les réglages</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="glass-panel rounded-3xl p-6 space-y-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Données locales</span>
+          <h3 class="font-extrabold text-lg text-sand-100">Sauvegarde et réinitialisation</h3>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="exportJsonBtn" type="button" class="px-4 py-2.5 rounded-xl bg-espresso-850 hover:bg-espresso-800 border border-white/15 text-xs font-bold text-sand-100">Exporter JSON</button>
+          <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-espresso-850 hover:bg-espresso-800 border border-white/15 text-xs font-bold text-gold-300">
+            <span>Importer JSON</span>
+            <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+          </label>
+          <button id="resetAllDemoBtn" type="button" class="px-4 py-2.5 rounded-xl bg-coral-500/15 hover:bg-coral-500/25 border border-coral-500/30 text-xs font-bold text-coral-400">Réinitialiser les données démo</button>
+        </div>
+      </div>
+      <div class="glass-panel rounded-3xl p-6 space-y-4">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-widest text-gold-400">Sécurité</span>
+          <h3 class="font-extrabold text-lg text-sand-100">Verrouillage par code PIN</h3>
+          <p class="text-xs text-sand-400 mt-1">Verrouillage automatique après 5 minutes d’inactivité.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" onclick="lockNow()" class="px-4 py-2.5 rounded-xl btn-gold text-xs font-bold">Verrouiller maintenant</button>
+          <button type="button" onclick="changePin()" class="px-4 py-2.5 rounded-xl bg-espresso-850 hover:bg-espresso-800 border border-white/15 text-xs font-bold text-sand-200">Changer le code PIN</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  </div>
+
+  <!-- ==================== RAPPORT EXECUTIVE MODAL ==================== -->
+  <div id="reportModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="reportModalContent" class="glass-panel rounded-3xl max-w-3xl w-full p-6 sm:p-8 border border-gold-400/25 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-white/10 pb-4">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-[0.2em] text-gold-400">Rapport Financier Exécutif</span>
+          <h3 id="reportCafeTitle" class="font-extrabold text-2xl text-sand-100 mt-0.5">Cafétéria — Bilan du Jour</h3>
+          <p id="reportDateSub" class="text-xs text-sand-400 mt-1"></p>
+        </div>
+        <button id="closeReportModalBtn" class="no-print p-2 rounded-xl bg-espresso-950 hover:bg-espresso-800 text-sand-400 hover:text-sand-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div id="reportBody" class="space-y-5 text-sm">
+        <!-- Populated via JS -->
+      </div>
+
+      <div class="no-print flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-white/10">
+        <button id="downloadReportPdfBtn" type="button" class="px-5 py-2.5 rounded-xl bg-emeraldSoft-500/20 hover:bg-emeraldSoft-500/30 border border-emeraldSoft-500/40 text-emeraldSoft-400 font-extrabold text-xs flex items-center gap-2 transition-all">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Télécharger PDF</span>
+        </button>
+        <button onclick="window.print()" type="button" class="px-5 py-2.5 rounded-xl btn-gold font-extrabold text-xs flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span>Imprimer</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM RECEIPT / CONFIRM DIALOG ==================== -->
+  <div id="customDialog" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 border border-gold-400/25 space-y-4">
+      <h4 id="dialogTitle" class="font-extrabold text-lg text-sand-100"></h4>
+      <div id="dialogBody" class="text-xs text-sand-300 space-y-2"></div>
+      <div id="dialogActions" class="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10"></div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden glass-panel px-4 py-3 rounded-2xl border border-gold-400/35 text-xs font-bold text-sand-100 shadow-2xl flex items-center gap-2.5">
+    <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-emeraldSoft-400"></span>
+    <span id="toastMessage"></span>
+  </div>
+
+  <script>
+    // ==================== STATE & DEFAULT SEED DATA ====================
+    const STORAGE_KEY = 'cafeteria_pos_luxury_v1';
+
+    const DEFAULT_PRODUCTS = [
+      { id: 'p1', name: 'Café express', category: 'Boissons chaudes', price: 100, stock: 40, initialStock: 40, threshold: 5, icon: 'coffee', photo: '' },
+      { id: 'p2', name: 'Cappuccino', category: 'Boissons chaudes', price: 180, stock: 30, initialStock: 30, threshold: 5, icon: 'coffee', photo: '' },
+      { id: 'p3', name: 'Thé à la menthe', category: 'Boissons chaudes', price: 80, stock: 50, initialStock: 50, threshold: 5, icon: 'coffee', photo: '' },
+      { id: 'p4', name: "Jus d'orange", category: 'Boissons froides', price: 200, stock: 25, initialStock: 25, threshold: 5, icon: 'cold', photo: '' },
+      { id: 'p5', name: 'Eau minérale', category: 'Boissons froides', price: 50, stock: 60, initialStock: 60, threshold: 5, icon: 'cold', photo: '' },
+      { id: 'p6', name: 'Croissant', category: 'Viennoiserie', price: 80, stock: 20, initialStock: 20, threshold: 5, icon: 'croissant', photo: '' },
+      { id: 'p7', name: 'Msemen', category: 'Viennoiserie', price: 60, stock: 25, initialStock: 25, threshold: 5, icon: 'croissant', photo: '' },
+      { id: 'p8', name: 'Part de pizza', category: 'Snacks', price: 250, stock: 12, initialStock: 12, threshold: 5, icon: 'pizza', photo: '' },
+      { id: 'p9', name: 'Tiramisu', category: 'Desserts', price: 300, stock: 8, initialStock: 8, threshold: 5, icon: 'cake', photo: '' },
+    ];
+    DEFAULT_PRODUCTS.forEach(p => { if (p.cost == null) p.cost = Math.round(p.price * 0.45); });
+
+    let state = {
+      settings: {
+        cafeName: 'Cafétéria',
+        currency: 'DA',
+        defaultThreshold: 5,
+      },
+      products: JSON.parse(JSON.stringify(DEFAULT_PRODUCTS)),
+      sales: [],
+      expenses: [],
+      nextOrderNum: 1,
+      cart: [],
+      selectedCategory: 'Tout',
+      searchQuery: '',
+      orderType: 'Sur place',
+      newProductPhotoBase64: '',
+    };
+
+    // ==================== PERSISTENCE & HELPERS ====================
+    function saveState() {
+      try {
+        const toSave = {
+          settings: state.settings,
+          products: state.products,
+          sales: state.sales,
+          expenses: state.expenses,
+          nextOrderNum: state.nextOrderNum,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+      } catch (err) {
+        console.warn('LocalStorage write warning:', err);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.settings) state.settings = Object.assign(state.settings, parsed.settings);
+        if (Array.isArray(parsed.products) && parsed.products.length > 0) state.products = parsed.products;
+        state.products.forEach(p => { if (typeof p.cost !== 'number') p.cost = 0; });
+        if (Array.isArray(parsed.sales)) state.sales = parsed.sales;
+        if (Array.isArray(parsed.expenses)) state.expenses = parsed.expenses;
+        if (typeof parsed.nextOrderNum === 'number') state.nextOrderNum = parsed.nextOrderNum;
+      } catch (err) {
+        console.warn('LocalStorage read warning:', err);
+      }
+    }
+
+    function saleCost(s) { return (s.items || []).reduce((a, i) => a + (i.cost || 0) * i.qty, 0); }
+    function saleProfit(s) { return s.total - saleCost(s); }
+
+    function formatCurrency(amount) {
+      const val = Math.round(Number(amount) || 0);
+      return `${val.toLocaleString('fr-FR')} ${state.settings.currency || 'DA'}`;
+    }
+
+    function getTodayDateKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatFrenchHeaderDate() {
+      const now = new Date();
+      const str = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMessage');
+      const toastDot = document.getElementById('toastDot');
+      toastMsg.textContent = msg;
+      toastDot.className = `w-2.5 h-2.5 rounded-full ${type === 'error' ? 'bg-coral-400' : 'bg-emeraldSoft-400'}`;
+      toast.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    function openCustomDialog({ title, bodyHtml, actions }) {
+      const dlg = document.getElementById('customDialog');
+      document.getElementById('dialogTitle').textContent = title;
+      document.getElementById('dialogBody').innerHTML = bodyHtml;
+      const actionsContainer = document.getElementById('dialogActions');
+      actionsContainer.innerHTML = '';
+      actions.forEach(act => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = act.className;
+        btn.textContent = act.label;
+        btn.addEventListener('click', () => {
+          dlg.classList.add('hidden');
+          if (act.onClick) act.onClick();
+        });
+        actionsContainer.appendChild(btn);
+      });
+      dlg.classList.remove('hidden');
+    }
+
+    function resolveIconKey(product) {
+      if (product.icon && product.icon !== 'auto') return product.icon;
+      const cat = (product.category || '').toLowerCase();
+      if (cat.includes('froide') || cat.includes('jus') || cat.includes('eau')) return 'cold';
+      if (cat.includes('viennoiserie') || cat.includes('croissant') || cat.includes('msemen')) return 'croissant';
+      if (cat.includes('snack') || cat.includes('pizza')) return 'pizza';
+      if (cat.includes('dessert') || cat.includes('tiramisu') || cat.includes('gâteau')) return 'cake';
+      return 'coffee';
+    }
+
+    function getProductArtworkHtml(product, compact = false) {
+      if (product.photo) {
+        return `<img src="${product.photo}" alt="${escapeHtml(product.name)}" class="w-full h-full object-cover rounded-xl" />`;
+      }
+      const key = resolveIconKey(product);
+      const sizeClass = compact ? 'w-7 h-7' : 'w-11 h-11';
+      const svgs = {
+        coffee: `<svg class="${sizeClass} text-gold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>`,
+        cold: `<svg class="${sizeClass} text-emeraldSoft-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2h8l-1 18H9L8 2Z"/><path d="M6 2h12"/><path d="M14 2l2-1"/></svg>`,
+        croissant: `<svg class="${sizeClass} text-gold-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 13.1C3.4 11.4 4.2 9 6.2 8.2l3.4-1.4c1-.4 2.2-.4 3.2 0l3.4 1.4c2 .8 2.8 3.2 1.6 4.9l-2.3 3.3c-.7 1-1.9 1.6-3.1 1.6h-.8c-1.2 0-2.4-.6-3.1-1.6l-2.3-3.3Z"/><path d="M8.5 7.3 10 17.5"/><path d="M15.5 7.3 14 17.5"/></svg>`,
+        pizza: `<svg class="${sizeClass} text-coral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.5 19.5a2 2 0 0 0 2.5 2.7L12 20l6 2.2a2 2 0 0 0 2.5-2.7L12 2Z"/><circle cx="12" cy="11" r="1"/><circle cx="10" cy="15" r="1"/><circle cx="14" cy="15" r="1"/></svg>`,
+        cake: `<svg class="${sizeClass} text-gold-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v2"/><path d="M12 8v2"/><path d="M17 8v2"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg>`,
+      };
+      return svgs[key] || svgs.coffee;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== HEADER & NOTIFICATIONS ====================
+    function updateHeaderUI() {
+      document.getElementById('brandCafeName').textContent = state.settings.cafeName || 'Cafétéria';
+      document.title = `${state.settings.cafeName || 'Cafétéria'} — Gestion`;
+      document.getElementById('headerDateText').textContent = formatFrenchHeaderDate();
+      document.getElementById('headerOrdersCount').textContent = state.sales.filter(s => !s.refunded).length;
+      document.getElementById('cartOrderTitle').textContent = `Commande n°${state.nextOrderNum}`;
+
+      const lowStockProducts = state.products.filter(p => p.stock <= (p.threshold ?? 5));
+      const badge = document.getElementById('stockAlertBadge');
+      const dot = document.getElementById('notifDot');
+      const notifList = document.getElementById('notifList');
+
+      if (lowStockProducts.length > 0) {
+        badge.textContent = lowStockProducts.length;
+        badge.classList.remove('hidden');
+        dot.classList.remove('hidden');
+        notifList.innerHTML = lowStockProducts.map(p => `
+          <div class="p-2.5 rounded-xl bg-coral-500/10 border border-coral-500/25 flex items-center justify-between gap-2">
+            <div>
+              <p class="font-bold text-sand-100">${escapeHtml(p.name)}</p>
+              <p class="text-[11px] text-coral-400">${p.stock === 0 ? 'Rupture de stock' : `Stock bas : ${p.stock} restants`}</p>
+            </div>
+            <button onclick="quickRestockProduct('${p.id}', 10)" class="px-2.5 py-1 rounded-lg bg-espresso-900 hover:bg-espresso-800 text-gold-300 font-bold text-[11px] border border-white/10">+10</button>
+          </div>
+        `).join('');
+      } else {
+        badge.classList.add('hidden');
+        dot.classList.add('hidden');
+        notifList.innerHTML = `<div class="p-3 rounded-xl bg-emeraldSoft-500/10 border border-emeraldSoft-500/20 text-emeraldSoft-400 text-center">Tous les stocks sont à un niveau sain.</div>`;
+      }
+    }
+
+    // ==================== TAB SWITCHING ====================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+      const activePanel = document.getElementById(`tab-${tabName}`);
+      if (activePanel) activePanel.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('bg-gold-500', isActive);
+        btn.classList.toggle('text-espresso-950', isActive);
+        btn.classList.toggle('font-extrabold', isActive);
+        btn.classList.toggle('shadow-goldGlow', isActive);
+        btn.classList.toggle('text-sand-400', !isActive);
+        btn.classList.toggle('hover:text-sand-100', !isActive);
+      });
+
+      if (tabName === 'caisse') {
+        renderCategoryStrip();
+        renderProductGrid();
+        renderCart();
+      } else if (tabName === 'stock') {
+        renderStockTable();
+      } else if (tabName === 'ventes') {
+        renderSalesTable();
+      } else if (tabName === 'dashboard') {
+        renderDashboard();
+      } else if (tabName === 'reglages') {
+        renderSettingsForm();
+      }
+    }
+
+    // ==================== CAISSE (POS) RENDERING & LOGIC ====================
+    function renderCategoryStrip() {
+      const strip = document.getElementById('categoryStrip');
+      const categories = ['Tout', ...Array.from(new Set(state.products.map(p => p.category)))];
+
+      const catIcon = c => { const s = c.toLowerCase(); if (c === 'Tout') return '🍽️'; if (/caf|expresso|espresso|chaud/.test(s)) return '☕'; if (/th[eé]|infus/.test(s)) return '🍵'; if (/jus|boisson|froid|soda|frapp/.test(s)) return '🥤'; if (/lait|milk/.test(s)) return '🥛'; if (/glace|ice/.test(s)) return '🍦'; if (/dessert|g[aâ]teau|tiramisu|sucr/.test(s)) return '🍰'; if (/viennoiserie|croissant|boulang|pain/.test(s)) return '🥐'; if (/sandwich|burger|snack|sal[eé]|pizza|panini/.test(s)) return '🥪'; return '🍴'; };
+      strip.innerHTML = categories.map(cat => {
+        const count = cat === 'Tout' ? state.products.length : state.products.filter(p => p.category === cat).length;
+        const isSelected = state.selectedCategory === cat;
+        return `
+          <button type="button" data-category="${escapeHtml(cat)}" class="cat-pill ${isSelected ? 'sel' : ''} shrink-0 w-[112px] py-3.5 px-2 rounded-xl transition-all flex flex-col items-center gap-1.5 border border-[#444] text-sand-400 hover:border-gold-500">
+            <span class="text-2xl leading-none">${catIcon(cat)}</span>
+            <span class="text-xs font-medium truncate max-w-full">${escapeHtml(cat)}</span>
+            <span class="text-[10px] opacity-70 tabular-nums">${count} article${count > 1 ? 's' : ''}</span>
+          </button>`;
+      }).join('');
+
+      strip.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.dataset.category;
+          renderCategoryStrip();
+          renderProductGrid();
+        });
+      });
+    }
+
+    function getAvailableStock(productId) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return 0;
+      const inCart = state.cart.find(c => c.productId === productId);
+      return Math.max(0, prod.stock - (inCart ? inCart.qty : 0));
+    }
+
+    function renderProductGrid() {
+      const grid = document.getElementById('productGrid');
+      const q = (state.searchQuery || '').trim().toLowerCase();
+
+      const filtered = state.products.filter(p => {
+        const matchesCat = state.selectedCategory === 'Tout' || p.category === state.selectedCategory;
+        const matchesSearch = !q || p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+        return matchesCat && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full glass-panel rounded-3xl p-10 text-center space-y-2">
+            <p class="font-bold text-sand-200">Aucun produit trouvé</p>
+            <p class="text-xs text-sand-400">Essayez un autre mot-clé ou sélectionnez « Tout ».</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(prod => {
+        const avail = getAvailableStock(prod.id);
+        const isOut = avail <= 0;
+        const isLow = prod.stock <= (prod.threshold ?? 5);
+        const maxRef = Math.max(prod.initialStock || prod.stock || 1, prod.stock, 1);
+        const pct = Math.min(100, Math.max(4, Math.round((prod.stock / maxRef) * 100)));
+        const barColor = prod.stock === 0 ? 'bg-coral-500' : (isLow ? 'bg-coral-400' : 'bg-emeraldSoft-500');
+
+        return `
+          <div data-product-id="${prod.id}" class="product-card ${isOut ? 'out-of-stock' : ''} rounded-2xl p-4 cursor-pointer select-none">
+            <div class="flex gap-3.5">
+              <div class="w-[96px] h-[108px] shrink-0 rounded-xl bg-espresso-800 flex items-center justify-center overflow-hidden">${getProductArtworkHtml(prod, false)}</div>
+              <div class="min-w-0 flex-1 flex flex-col">
+                <h3 class="font-medium text-[15px] leading-snug line-clamp-2">${escapeHtml(prod.name)}</h3>
+                <p class="text-[11px] text-sand-400 mt-1">${escapeHtml(prod.category)} · <span class="${isLow ? 'text-coral-400' : ''}">Stock : ${prod.stock}</span></p>
+                <div class="mt-auto">
+                  <div class="w-full h-1 rounded-full bg-espresso-950 overflow-hidden mb-2"><div class="h-full ${barColor} rounded-full" style="width: ${pct}%"></div></div>
+                  <span class="font-bold text-base tabular-nums">${formatCurrency(prod.price)}</span>
+                </div>
+              </div>
+            </div>
+            <div class="mt-3.5 w-full py-2.5 rounded-full text-center text-xs font-semibold ${isOut ? 'bg-espresso-800 text-sand-500' : 'btn-gold'}">${isOut ? 'Épuisé' : 'Ajouter au ticket'}</div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.product-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const pid = card.dataset.productId;
+          addToCart(pid);
+        });
+      });
+    }
+
+    function addToCart(productId) {
+      const prod = state.products.find(p => p.id === productId);
+      if (!prod) return;
+      const avail = getAvailableStock(productId);
+      if (avail <= 0) {
+        showToast(`Stock insuffisant pour "${prod.name}".`, 'error');
+        return;
+      }
+
+      const existing = state.cart.find(item => item.productId === productId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({
+          productId: prod.id,
+          name: prod.name,
+          price: prod.price,
+          cost: prod.cost || 0,
+          qty: 1,
+        });
+      }
+
+      renderProductGrid();
+      renderCart();
+    }
+
+    function updateCartQty(productId, delta) {
+      const idx = state.cart.findIndex(item => item.productId === productId);
+      if (idx === -1) return;
+      const item = state.cart[idx];
+
+      if (delta > 0) {
+        const avail = getAvailableStock(productId);
+        if (avail <= 0) {
+          showToast('Maximum du stock disponible atteint.', 'error');
+          return;
+        }
+        item.qty += 1;
+      } else {
+        item.qty -= 1;
+        if (item.qty <= 0) {
+          state.cart.splice(idx, 1);
+        }
+      }
+
+      renderProductGrid();
+      renderCart();
+    }
+
+    function renderCart() {
+      const listEl = document.getElementById('cartItemsList');
+      const totalQty = state.cart.reduce((sum, i) => sum + i.qty, 0);
+      const totalAmount = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      document.getElementById('cartItemsBadge').textContent = `${totalQty} article${totalQty > 1 ? 's' : ''}`;
+      document.getElementById('cartSubtotal').textContent = formatCurrency(totalAmount);
+      document.getElementById('cartTotal').textContent = formatCurrency(totalAmount);
+
+      const hasItems = state.cart.length > 0;
+      document.getElementById('payCashBtn').disabled = !hasItems;
+      document.getElementById('payCardBtn').disabled = !hasItems;
+
+      if (!hasItems) {
+        listEl.innerHTML = `
+          <div id="emptyCartPlaceholder" class="h-28 flex flex-col items-center justify-center text-center text-sand-500 text-xs gap-1.5">
+            <svg class="w-6 h-6 text-sand-500/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            <span>Touchez un produit pour l’ajouter au ticket.</span>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = state.cart.map(item => {
+        const prod = state.products.find(p => p.id === item.productId);
+        const art = prod ? getProductArtworkHtml(prod, true) : '';
+        return `
+        <div class="flex items-center gap-3">
+          <div class="w-[56px] h-[56px] rounded-xl bg-espresso-800 flex items-center justify-center overflow-hidden shrink-0">${art}</div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[13px] truncate">${escapeHtml(item.name)}</p>
+            <div class="flex items-center gap-2 mt-2 text-[11px] tabular-nums">
+              <button type="button" onclick="updateCartQty('${item.productId}', -1)" class="w-5 h-5 rounded-md bg-[#4a4a4a] hover:bg-coral-500/30 font-bold flex items-center justify-center">−</button>
+              <span class="font-bold">x${item.qty}</span>
+              <button type="button" onclick="updateCartQty('${item.productId}', 1)" class="w-5 h-5 rounded-md bg-[#4a4a4a] hover:bg-gold-500/40 font-bold flex items-center justify-center">+</button>
+              <span class="ml-auto font-semibold text-sm">${formatCurrency(item.price * item.qty)}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function completeCheckout(paymentMethod) {
+      if (state.cart.length === 0) return;
+
+      const tableVal = document.getElementById('tableNumInput').value.trim();
+      const total = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      state.cart.forEach(item => {
+        const prod = state.products.find(p => p.id === item.productId);
+        if (prod) {
+          prod.stock = Math.max(0, prod.stock - item.qty);
+        }
+      });
+
+      const now = new Date();
+      const saleRecord = {
+        id: 'sale_' + Date.now(),
+        orderNum: state.nextOrderNum,
+        dateKey: getTodayDateKey(),
+        timeStr: now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        table: state.orderType === 'Sur place' ? tableVal : '',
+        orderType: state.orderType,
+        paymentMethod,
+        items: JSON.parse(JSON.stringify(state.cart)),
+        total,
+        refunded: false,
+      };
+
+      state.sales.unshift(saleRecord);
+      state.nextOrderNum += 1;
+      state.cart = [];
+      document.getElementById('tableNumInput').value = '';
+
+      saveState();
+      updateHeaderUI();
+      renderProductGrid();
+      renderCart();
+
+      openCustomDialog({
+        title: `Commande #${saleRecord.orderNum} encaissée`,
+        bodyHtml: `
+          <div class="p-3.5 rounded-2xl bg-espresso-950 border border-white/10 space-y-1.5 tabular-nums">
+            <div class="flex justify-between"><span class="text-sand-400">Mode de paiement :</span><strong class="text-gold-400">${escapeHtml(paymentMethod)}</strong></div>
+            <div class="flex justify-between"><span class="text-sand-400">Service :</span><strong class="text-sand-100">${escapeHtml(saleRecord.orderType)}${saleRecord.table ? ` • Table ${escapeHtml(saleRecord.table)}` : ''}</strong></div>
+            <div class="flex justify-between pt-1.5 border-t border-white/10 text-sm"><span class="font-bold text-sand-200">Total payé :</span><strong class="text-emeraldSoft-400 font-extrabold">${formatCurrency(total)}</strong></div>
+          </div>
+        `,
+        actions: [
+          { label: 'Fermer', className: 'px-5 py-2 rounded-xl btn-gold text-xs font-extrabold' }
+        ]
+      });
+    }
+
+    // ==================== STOCK TABLE RENDERING & ACTIONS ====================
+    function renderStockTable() {
+      const tbody = document.getElementById('stockTableBody');
+      const filter = (document.getElementById('stockFilterInput').value || '').trim().toLowerCase();
+
+      const rows = state.products.filter(p =>
+        !filter || p.name.toLowerCase().includes(filter) || p.category.toLowerCase().includes(filter)
+      );
+
+      tbody.innerHTML = rows.map(p => {
+        const isLow = p.stock <= (p.threshold ?? 5);
+        const unitProfit = p.price - (p.cost || 0);
+        const marginPct = p.price > 0 ? Math.round(unitProfit / p.price * 100) : 0;
+        return `
+          <tr class="hover:bg-espresso-850/60 transition-colors">
+            <td class="py-3 px-4 font-bold text-sand-100">${escapeHtml(p.name)}</td>
+            <td class="py-3 px-4 text-sand-300 text-xs">${escapeHtml(p.category)}</td>
+            <td class="py-3 px-4">
+              <label class="cursor-pointer inline-flex items-center px-3 py-1 rounded-lg bg-espresso-950 hover:bg-espresso-800 border border-white/10 text-xs font-semibold text-sand-200">
+                <span>${p.photo ? 'Changer' : 'Ajouter'}</span>
+                <input type="file" accept="image/*" class="hidden" onchange="updateProductPhoto('${p.id}', this)" />
+              </label>
+            </td>
+            <td class="py-3 px-4">
+              <select onchange="updateProductField('${p.id}', 'icon', this.value)" class="px-2.5 py-1 rounded-lg bg-espresso-950 border border-white/10 text-xs text-sand-200">
+                <option value="auto" ${p.icon === 'auto' ? 'selected' : ''}>Auto</option>
+                <option value="coffee" ${p.icon === 'coffee' ? 'selected' : ''}>Café</option>
+                <option value="cold" ${p.icon === 'cold' ? 'selected' : ''}>Froid</option>
+                <option value="croissant" ${p.icon === 'croissant' ? 'selected' : ''}>Viennoiserie</option>
+                <option value="pizza" ${p.icon === 'pizza' ? 'selected' : ''}>Snack</option>
+                <option value="cake" ${p.icon === 'cake' ? 'selected' : ''}>Dessert</option>
+              </select>
+            </td>
+            <td class="py-3 px-4">
+              <input type="number" min="0" step="any" value="${p.cost || 0}" onchange="updateProductField('${p.id}', 'cost', Number(this.value))" class="w-24 px-2.5 py-1 rounded-lg bg-espresso-950 border border-white/10 text-xs text-sand-100 tabular-nums" />
+            </td>
+            <td class="py-3 px-4">
+              <input type="number" min="1" value="${p.price}" onchange="updateProductField('${p.id}', 'price', Number(this.value))" class="w-24 px-2.5 py-1 rounded-lg bg-espresso-950 border border-white/10 text-xs font-bold text-gold-400" />
+            </td>
+            <td class="py-3 px-4">
+              <input type="number" step="any" value="${Math.round(unitProfit * 100) / 100}" onchange="updateProductField('${p.id}', 'profit', Number(this.value))" class="w-24 px-2.5 py-1 rounded-lg bg-espresso-950 border ${unitProfit < 0 ? 'border-coral-500/60 text-coral-400' : 'border-white/10 text-emeraldSoft-400'} text-xs font-bold tabular-nums" />
+              <div class="text-[10px] text-sand-400 mt-0.5">Marge ${marginPct}%</div>
+            </td>
+            <td class="py-3 px-4">
+              <input type="number" min="0" value="${p.stock}" onchange="updateProductField('${p.id}', 'stock', Number(this.value))" class="w-20 px-2.5 py-1 rounded-lg bg-espresso-950 border ${isLow ? 'border-coral-500/60 text-coral-400' : 'border-white/10 text-sand-100'} text-xs font-bold" />
+            </td>
+            <td class="py-3 px-4">
+              <input type="number" min="0" value="${p.threshold ?? 5}" onchange="updateProductField('${p.id}', 'threshold', Number(this.value))" class="w-16 px-2.5 py-1 rounded-lg bg-espresso-950 border border-white/10 text-xs text-sand-300" />
+            </td>
+            <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+              <button type="button" onclick="quickRestockProduct('${p.id}', 10)" class="px-2.5 py-1 rounded-lg bg-emeraldSoft-500/15 hover:bg-emeraldSoft-500/25 text-emeraldSoft-400 font-bold text-xs border border-emeraldSoft-500/30">+10</button>
+              <button type="button" onclick="deleteProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-coral-500/15 hover:bg-coral-500/25 text-coral-400 font-bold text-xs border border-coral-500/30">Supprimer</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateProductField(id, field, value) {
+      const prod = state.products.find(p => p.id === id);
+      if (!prod) return;
+      if (field === 'profit') prod.price = Math.max(1, (prod.cost || 0) + (value || 0));
+      else if (field === 'cost') prod.cost = Math.max(0, value || 0);
+      else if (field === 'price') prod.price = Math.max(1, value || 1);
+      else if (field === 'stock') {
+        prod.stock = Math.max(0, value || 0);
+        if (prod.stock > (prod.initialStock || 0)) prod.initialStock = prod.stock;
+      } else if (field === 'threshold') prod.threshold = Math.max(0, value || 0);
+      else prod[field] = value;
+
+      saveState();
+      updateHeaderUI();
+      renderStockTable();
+      showToast(`"${prod.name}" mis à jour.`);
+    }
+
+    function updateProductPhoto(id, inputEl) {
+      const file = inputEl.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const prod = state.products.find(p => p.id === id);
+        if (prod) {
+          prod.photo = ev.target.result;
+          saveState();
+          renderStockTable();
+          showToast(`Photo ajoutée à "${prod.name}".`);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function quickRestockProduct(id, qty) {
+      const prod = state.products.find(p => p.id === id);
+      if (!prod) return;
+      prod.stock += qty;
+      if (prod.stock > (prod.initialStock || 0)) prod.initialStock = prod.stock;
+      saveState();
+      updateHeaderUI();
+      renderStockTable();
+      if (!document.getElementById('tab-dashboard').classList.contains('hidden')) renderDashboard();
+      showToast(`+${qty} ajoutés au stock de "${prod.name}".`);
+    }
+
+    function deleteProduct(id) {
+      const prod = state.products.find(p => p.id === id);
+      if (!prod) return;
+      openCustomDialog({
+        title: 'Supprimer le produit ?',
+        bodyHtml: `Voulez-vous vraiment retirer <strong class="text-sand-100">${escapeHtml(prod.name)}</strong> du catalogue ?`,
+        actions: [
+          { label: 'Annuler', className: 'px-4 py-2 rounded-xl bg-espresso-850 text-sand-300 text-xs font-bold' },
+          {
+            label: 'Supprimer',
+            className: 'px-4 py-2 rounded-xl bg-coral-500 text-white text-xs font-bold',
+            onClick: () => {
+              state.products = state.products.filter(p => p.id !== id);
+              state.cart = state.cart.filter(c => c.productId !== id);
+              saveState();
+              updateHeaderUI();
+              renderStockTable();
+              showToast(`"${prod.name}" supprimé.`);
+            }
+          }
+        ]
+      });
+    }
+
+    // ==================== VENTES (SALES HISTORY) ====================
+    function renderSalesTable() {
+      const tbody = document.getElementById('salesTableBody');
+      const payFilter = document.getElementById('salesFilterPayment').value;
+      const typeFilter = document.getElementById('salesFilterType').value;
+
+      const filtered = state.sales.filter(s => {
+        const matchPay = payFilter === 'all' || s.paymentMethod === payFilter;
+        const matchType = typeFilter === 'all' || s.orderType === typeFilter;
+        return matchPay && matchType;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-sand-400 text-xs">Aucune vente enregistrée pour le moment.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const itemsSummary = s.items.map(i => `${i.qty}× ${escapeHtml(i.name)}`).join(', ');
+        return `
+          <tr class="${s.refunded ? 'opacity-45 line-through' : 'hover:bg-espresso-850/60'} transition-colors">
+            <td class="py-3.5 px-4 font-extrabold text-gold-400">#${s.orderNum}</td>
+            <td class="py-3.5 px-4 text-xs text-sand-300">${s.timeStr}</td>
+            <td class="py-3.5 px-4 text-xs">
+              <div class="font-bold text-sand-100">${escapeHtml(s.orderType)}</div>
+              <div class="text-sand-400">${s.table ? `Table ${escapeHtml(s.table)}` : '—'}</div>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-sand-200 max-w-xs truncate" title="${itemsSummary}">${itemsSummary}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                s.paymentMethod === 'Espèces'
+                  ? 'bg-emeraldSoft-500/15 text-emeraldSoft-400 border border-emeraldSoft-500/30'
+                  : 'bg-gold-400/15 text-gold-300 border border-gold-400/30'
+              }">${escapeHtml(s.paymentMethod)}</span>
+            </td>
+            <td class="py-3.5 px-4 text-right font-extrabold text-sand-100">${formatCurrency(s.total)}</td>
+            <td class="py-3.5 px-4 text-right font-bold ${saleProfit(s) >= 0 ? 'text-emeraldSoft-400' : 'text-coral-400'}">${formatCurrency(saleProfit(s))}</td>
+            <td class="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+              <button type="button" onclick="viewSaleReceipt('${s.id}')" class="px-2.5 py-1 rounded-lg bg-espresso-950 hover:bg-espresso-800 border border-white/10 text-xs font-semibold text-sand-200">Ticket</button>
+              ${!s.refunded ? `<button type="button" onclick="refundSale('${s.id}')" class="px-2.5 py-1 rounded-lg bg-coral-500/15 hover:bg-coral-500/25 border border-coral-500/30 text-xs font-bold text-coral-400">Annuler</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function viewSaleReceipt(saleId) {
+      const s = state.sales.find(x => x.id === saleId);
+      if (!s) return;
+      openCustomDialog({
+        title: `Reçu Commande #${s.orderNum}`,
+        bodyHtml: `
+          <div class="p-4 rounded-2xl bg-espresso-950 border border-white/10 space-y-2 tabular-nums">
+            <div class="flex justify-between text-sand-400"><span>Heure :</span><span>${s.timeStr}</span></div>
+            <div class="flex justify-between text-sand-400"><span>Service :</span><span>${escapeHtml(s.orderType)}${s.table ? ` (Table ${escapeHtml(s.table)})` : ''}</span></div>
+            <div class="border-t border-white/10 pt-2 space-y-1">
+              ${s.items.map(i => `<div class="flex justify-between text-sand-100"><span>${i.qty}× ${escapeHtml(i.name)}</span><span>${formatCurrency(i.price * i.qty)}</span></div>`).join('')}
+            </div>
+            <div class="border-t border-white/10 pt-2 flex justify-between font-extrabold text-sm text-gold-400">
+              <span>Total (${escapeHtml(s.paymentMethod)})</span>
+              <span>${formatCurrency(s.total)}</span>
+            </div>
+          </div>
+        `,
+        actions: [
+          { label: 'Fermer', className: 'px-4 py-2 rounded-xl btn-gold text-xs font-extrabold' }
+        ]
+      });
+    }
+
+    function refundSale(saleId) {
+      const s = state.sales.find(x => x.id === saleId);
+      if (!s || s.refunded) return;
+      openCustomDialog({
+        title: `Annuler la vente #${s.orderNum} ?`,
+        bodyHtml: `Le montant de <strong class="text-coral-400">${formatCurrency(s.total)}</strong> sera déduit et les articles seront remis en stock.`,
+        actions: [
+          { label: 'Conserver', className: 'px-4 py-2 rounded-xl bg-espresso-850 text-sand-300 text-xs font-bold' },
+          {
+            label: 'Confirmer annulation',
+            className: 'px-4 py-2 rounded-xl bg-coral-500 text-white text-xs font-bold',
+            onClick: () => {
+              s.refunded = true;
+              s.items.forEach(item => {
+                const prod = state.products.find(p => p.id === item.productId);
+                if (prod) prod.stock += item.qty;
+              });
+              saveState();
+              updateHeaderUI();
+              renderSalesTable();
+              showToast(`Vente #${s.orderNum} annulée et stock restauré.`);
+            }
+          }
+        ]
+      });
+    }
+
+    // ==================== DASHBOARD & SPARKLINES ====================
+    function drawSparkline(svgEl, values) {
+      if (!svgEl) return;
+      const w = 200;
+      const h = 40;
+      const pad = 4;
+      const data = values && values.length >= 2 ? values : [4, 7, 5, 11, 9, 14, 12];
+      const max = Math.max(...data);
+      const min = Math.min(...data);
+      const span = max - min || 1;
+
+      const pts = data.map((v, idx) => {
+        const x = (idx / (data.length - 1)) * (w - pad * 2) + pad;
+        const y = h - pad - ((v - min) / span) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+
+      svgEl.innerHTML = `
+        <polyline fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" />
+      `;
+    }
+
+    function renderDashboard() {
+      const todayKey = getTodayDateKey();
+      const validSales = state.sales.filter(s => !s.refunded);
+      const todaySales = validSales.filter(s => s.dateKey === todayKey);
+      const todayExpenses = state.expenses.filter(e => e.dateKey === todayKey);
+
+      const todayRevenue = todaySales.reduce((acc, s) => acc + s.total, 0);
+      const todayExpensesTotal = todayExpenses.reduce((acc, e) => acc + e.amount, 0);
+      const todayCost = todaySales.reduce((a, s) => a + saleCost(s), 0);
+      const netToday = todayRevenue - todayCost - todayExpensesTotal;
+      const ordersCount = todaySales.length;
+      const avgBasket = ordersCount > 0 ? Math.round(todayRevenue / ordersCount) : 0;
+      const globalRevenue = validSales.reduce((acc, s) => acc + s.total, 0);
+
+      const cashCount = todaySales.filter(s => s.paymentMethod === 'Espèces').length;
+      const cardCount = todaySales.filter(s => s.paymentMethod === 'Carte').length;
+
+      document.getElementById('kpiTodayRevenue').textContent = formatCurrency(todayRevenue);
+      document.getElementById('kpiNetResult').textContent = formatCurrency(netToday);
+      document.getElementById('kpiNetResult').className = `font-extrabold text-2xl mt-1 ${netToday >= 0 ? 'text-gold-400' : 'text-coral-400'}`;
+      document.getElementById('kpiExpensesSub').textContent = `Dépenses: ${formatCurrency(todayExpensesTotal)}`;
+      document.getElementById('kpiOrdersAvg').innerHTML = `${ordersCount} <span class="text-xs font-semibold text-sand-400">• Moy. ${formatCurrency(avgBasket)}</span>`;
+      document.getElementById('kpiPaymentSplit').textContent = `Esp. ${cashCount} • Carte ${cardCount}`;
+      document.getElementById('kpiTotalRevenue').textContent = formatCurrency(globalRevenue);
+      const todayGross = todayRevenue - todayCost;
+      const totalGross = validSales.reduce((a, s) => a + saleProfit(s), 0);
+      const pctOf = (p, r) => r > 0 ? Math.round(p / r * 100) : 0;
+      document.getElementById('kpiTodayCost').textContent = formatCurrency(todayCost);
+      document.getElementById('kpiTodayGross').textContent = formatCurrency(todayGross);
+      document.getElementById('kpiMarginSub').textContent = `Marge ${pctOf(todayGross, todayRevenue)} %`;
+      document.getElementById('kpiTotalProfit').textContent = formatCurrency(totalGross);
+      document.getElementById('kpiTotalMargin').textContent = `Marge ${pctOf(totalGross, globalRevenue)} %`;
+
+      const saleSeries = [...todaySales].reverse().map(s => s.total);
+      drawSparkline(document.getElementById('sparklineRevenue'), saleSeries.length > 1 ? saleSeries : [0, todayRevenue]);
+      drawSparkline(document.getElementById('sparklineNet'), [todayExpensesTotal, Math.max(0, netToday), netToday]);
+      drawSparkline(document.getElementById('sparklineOrders'), todaySales.map((_, i) => i + 1));
+      drawSparkline(document.getElementById('sparklineGlobal'), validSales.slice(0, 8).reverse().map(s => s.total));
+
+      const expList = document.getElementById('expensesList');
+      if (todayExpenses.length === 0) {
+        expList.innerHTML = `<p class="py-3 text-xs text-sand-400">Aucune dépense enregistrée aujourd'hui.</p>`;
+      } else {
+        expList.innerHTML = todayExpenses.map(exp => `
+          <div class="py-2.5 flex items-center justify-between gap-3">
+            <div>
+              <span class="font-semibold text-sand-100">${escapeHtml(exp.label)}</span>
+              <span class="text-xs text-sand-500 ml-2">${exp.timeStr}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="font-bold text-coral-400">− ${formatCurrency(exp.amount)}</span>
+              <button type="button" onclick="deleteExpense('${exp.id}')" class="text-xs text-sand-400 hover:text-coral-400">Supprimer</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const productCounts = {};
+      todaySales.forEach(s => {
+        s.items.forEach(item => {
+          if (!productCounts[item.name]) productCounts[item.name] = { qty: 0, revenue: 0 };
+          productCounts[item.name].qty += item.qty;
+          productCounts[item.name].revenue += item.price * item.qty;
+        });
+      });
+
+      const sortedTop = Object.entries(productCounts).sort((a, b) => b[1].qty - a[1].qty).slice(0, 5);
+      const topEl = document.getElementById('topProductsList');
+      if (sortedTop.length === 0) {
+        topEl.innerHTML = `<p class="text-xs text-sand-400">Aucune vente aujourd'hui.</p>`;
+      } else {
+        topEl.innerHTML = sortedTop.map(([name, info], idx) => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-espresso-950/75 border border-white/5">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-lg bg-gold-400/15 text-gold-400 font-extrabold text-xs flex items-center justify-center">${idx + 1}</span>
+              <span class="font-bold text-sand-100">${escapeHtml(name)}</span>
+            </div>
+            <div class="text-right">
+              <span class="font-extrabold text-gold-400">${info.qty} vendus</span>
+              <span class="block text-[11px] text-sand-400">${formatCurrency(info.revenue)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const lowStock = state.products.filter(p => p.stock <= (p.threshold ?? 5));
+      const lowEl = document.getElementById('lowStockList');
+      if (lowStock.length === 0) {
+        lowEl.innerHTML = `<p class="text-xs text-emeraldSoft-400">Tous les stocks sont au-dessus du seuil d'alerte.</p>`;
+      } else {
+        lowEl.innerHTML = lowStock.map(p => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-coral-500/10 border border-coral-500/20">
+            <div>
+              <span class="font-bold text-sand-100">${escapeHtml(p.name)}</span>
+              <span class="block text-xs text-coral-400">${p.stock} restants (seuil: ${p.threshold ?? 5})</span>
+            </div>
+            <button type="button" onclick="quickRestockProduct('${p.id}', 10)" class="px-3 py-1 rounded-lg bg-espresso-900 hover:bg-espresso-800 text-xs font-bold text-gold-300 border border-white/10">+10</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(e => e.id !== id);
+      saveState();
+      renderDashboard();
+      showToast('Dépense supprimée.');
+    }
+
+    // ==================== SETTINGS ====================
+    function renderSettingsForm() {
+      document.getElementById('settingCafeName').value = state.settings.cafeName || 'Cafétéria';
+      document.getElementById('settingCurrency').value = state.settings.currency || 'DA';
+      document.getElementById('settingDefaultThreshold').value = state.settings.defaultThreshold ?? 5;
+    }
+
+    // ==================== RAPPORT MODAL & PDF EXPORT ====================
+    function openReportModal() {
+      const todayKey = getTodayDateKey();
+      const todaySales = state.sales.filter(s => s.dateKey === todayKey && !s.refunded);
+      const todayExpenses = state.expenses.filter(e => e.dateKey === todayKey);
+
+      const totalVentes = todaySales.reduce((s, x) => s + x.total, 0);
+      const totalEspeces = todaySales.filter(x => x.paymentMethod === 'Espèces').reduce((s, x) => s + x.total, 0);
+      const totalCarte = todaySales.filter(x => x.paymentMethod === 'Carte').reduce((s, x) => s + x.total, 0);
+      const totalDepenses = todayExpenses.reduce((s, x) => s + x.amount, 0);
+      const totalCout = todaySales.reduce((a, s) => a + saleCost(s), 0);
+      const net = totalVentes - totalCout - totalDepenses;
+
+      const productMap = {};
+      todaySales.forEach(s => s.items.forEach(i => {
+        if (!productMap[i.name]) productMap[i.name] = { qty: 0, revenue: 0 };
+        productMap[i.name].qty += i.qty;
+        productMap[i.name].revenue += i.price * i.qty;
+      }));
+      const topProducts = Object.entries(productMap).sort((a, b) => b[1].qty - a[1].qty).slice(0, 5);
+
+      document.getElementById('reportCafeTitle').textContent = `${state.settings.cafeName} — Bilan du Jour`;
+      document.getElementById('reportDateSub').textContent = `${formatFrenchHeaderDate()} • Généré à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+
+      document.getElementById('reportBody').innerHTML = `
+        <p class="text-xs text-sand-400 tabular-nums">Coût d'achat : ${formatCurrency(totalCout)} • Bénéfice brut : ${formatCurrency(totalVentes - totalCout)} • Résultat net = ventes − coût − dépenses</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
+          <div class="p-4 rounded-2xl bg-espresso-950/90 border border-white/10">
+            <span class="text-xs text-sand-400">Chiffre d'affaires</span>
+            <p class="font-extrabold text-xl text-emeraldSoft-400 mt-1">${formatCurrency(totalVentes)}</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-espresso-950/90 border border-white/10">
+            <span class="text-xs text-sand-400">Dépenses du jour</span>
+            <p class="font-extrabold text-xl text-coral-400 mt-1">${formatCurrency(totalDepenses)}</p>
+          </div>
+          <div class="p-4 rounded-2xl bg-gold-400/15 border border-gold-400/30">
+            <span class="text-xs text-gold-300">Résultat Net</span>
+            <p class="font-extrabold text-xl text-gold-500 mt-1">${formatCurrency(net)}</p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-espresso-950/70 border border-white/10 space-y-2 text-xs tabular-nums">
+          <div class="flex justify-between"><span class="text-sand-400">Commandes validées :</span><strong class="text-sand-100">${todaySales.length}</strong></div>
+          <div class="flex justify-between"><span class="text-sand-400">Encaissements Espèces :</span><strong class="text-emeraldSoft-400">${formatCurrency(totalEspeces)}</strong></div>
+          <div class="flex justify-between"><span class="text-sand-400">Encaissements Carte :</span><strong class="text-gold-300">${formatCurrency(totalCarte)}</strong></div>
+        </div>
+
+        ${topProducts.length > 0 ? `
+          <div class="p-4 rounded-2xl bg-espresso-950/70 border border-white/10 space-y-2 text-xs">
+            <div class="font-bold text-sand-100 uppercase tracking-wider mb-1">Meilleures ventes du jour</div>
+            ${topProducts.map(([name, info]) => `
+              <div class="flex justify-between tabular-nums">
+                <span class="text-sand-400">${escapeHtml(name)}</span>
+                <strong class="text-gold-400">${info.qty} vendu${info.qty > 1 ? 's' : ''} (${formatCurrency(info.revenue)})</strong>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${todaySales.length > 0 ? `
+          <div class="p-4 rounded-2xl bg-espresso-950/70 border border-white/10 space-y-2 text-xs">
+            <div class="font-bold text-sand-100 uppercase tracking-wider mb-1">Journal des transactions (${todaySales.length})</div>
+            <div class="divide-y divide-white/5">
+              ${todaySales.map(s => `
+                <div class="py-1.5 flex items-center justify-between gap-2 tabular-nums">
+                  <span class="text-sand-400">#${s.orderNum} • ${s.timeStr} (${escapeHtml(s.paymentMethod)})</span>
+                  <strong class="text-sand-100">${formatCurrency(s.total)}</strong>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('reportModal').classList.remove('hidden');
+    }
+
+    function exportReportToPDF() {
+      const btn = document.getElementById('downloadReportPdfBtn');
+      const todayKey = getTodayDateKey();
+      const todaySales = state.sales.filter(s => s.dateKey === todayKey && !s.refunded);
+      const todayExpenses = state.expenses.filter(e => e.dateKey === todayKey);
+
+      const totalVentes = todaySales.reduce((s, x) => s + x.total, 0);
+      const totalEspeces = todaySales.filter(x => x.paymentMethod === 'Espèces').reduce((s, x) => s + x.total, 0);
+      const totalCarte = todaySales.filter(x => x.paymentMethod === 'Carte').reduce((s, x) => s + x.total, 0);
+      const totalDepenses = todayExpenses.reduce((s, x) => s + x.amount, 0);
+      const totalCout = todaySales.reduce((a, s) => a + saleCost(s), 0);
+      const net = totalVentes - totalCout - totalDepenses;
+
+      const productMap = {};
+      todaySales.forEach(s => s.items.forEach(i => {
+        if (!productMap[i.name]) productMap[i.name] = { qty: 0, revenue: 0 };
+        productMap[i.name].qty += i.qty;
+        productMap[i.name].revenue += i.price * i.qty;
+      }));
+      const topProducts = Object.entries(productMap).sort((a, b) => b[1].qty - a[1].qty).slice(0, 8);
+
+      const pdfWrapper = document.createElement('div');
+      pdfWrapper.style.cssText = 'font-family: "Plus Jakarta Sans", Arial, sans-serif; color: #1C1917; background: #FFFFFF; padding: 28px; width: 740px;';
+      pdfWrapper.innerHTML = `
+        <div style="border-bottom: 2px solid #E8864A; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end;">
+          <div>
+            <div style="font-size: 10px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #B87D28;">Rapport Financier Quotidien</div>
+            <h1 style="margin: 4px 0 0; font-size: 24px; font-weight: 800; color: #12100E;">${escapeHtml(state.settings.cafeName)}</h1>
+          </div>
+          <div style="text-align: right; font-size: 12px; color: #57534E;">
+            <div><strong>Date :</strong> ${escapeHtml(formatFrenchHeaderDate())}</div>
+            <div><strong>Édité à :</strong> ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</div>
+          </div>
+        </div>
+
+        <table style="width: 100%; border-collapse: separate; border-spacing: 10px 0; margin: 0 -10px 20px;">
+          <tr>
+            <td style="background: #F5F0EB; border-left: 4px solid #2A9D8F; padding: 12px 14px; border-radius: 8px; width: 33%;">
+              <div style="font-size: 11px; color: #57534E; font-weight: 600;">Chiffre d'affaires</div>
+              <div style="font-size: 18px; font-weight: 800; color: #1E7A6E; margin-top: 4px;">${formatCurrency(totalVentes)}</div>
+            </td>
+            <td style="background: #F5F0EB; border-left: 4px solid #E76F51; padding: 12px 14px; border-radius: 8px; width: 33%;">
+              <div style="font-size: 11px; color: #57534E; font-weight: 600;">Dépenses du jour</div>
+              <div style="font-size: 18px; font-weight: 800; color: #C95236; margin-top: 4px;">${formatCurrency(totalDepenses)}</div>
+            </td>
+            <td style="background: #FDF8F2; border: 1px solid #E8864A; border-left: 4px solid #E07230; padding: 12px 14px; border-radius: 8px; width: 33%;">
+              <div style="font-size: 11px; color: #8C5E1A; font-weight: 700;">Résultat Net</div>
+              <div style="font-size: 18px; font-weight: 800; color: #B87D28; margin-top: 4px;">${formatCurrency(net)}</div>
+            </td>
+          </tr>
+        </table>
+
+        <div style="background: #FAF8F5; border: 1px solid #E7E5E4; border-radius: 10px; padding: 14px; margin-bottom: 20px; font-size: 12px;">
+          <div style="font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; color: #44403C; margin-bottom: 8px;">Répartition des Encaissements</div>
+          <div style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #D6D3D1;">
+            <span>Nombre de commandes validées :</span><strong>${todaySales.length}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #D6D3D1;">
+            <span>Total Espèces :</span><strong>${formatCurrency(totalEspeces)}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding: 4px 0;">
+            <span>Total Carte :</span><strong>${formatCurrency(totalCarte)}</strong>
+          </div>
+        </div>
+
+        ${topProducts.length > 0 ? `
+          <div style="margin-bottom: 20px;">
+            <div style="font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; color: #44403C; margin-bottom: 8px;">Produits les plus vendus</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+              <thead>
+                <tr style="background: #1C1917; color: #F5F0EB; text-align: left;">
+                  <th style="padding: 8px 10px;">Produit</th>
+                  <th style="padding: 8px 10px; text-align: center;">Quantité</th>
+                  <th style="padding: 8px 10px; text-align: right;">Total Ventes</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${topProducts.map(([name, info], idx) => `
+                  <tr style="background: ${idx % 2 === 0 ? '#FFFFFF' : '#FAF8F5'}; border-bottom: 1px solid #E7E5E4;">
+                    <td style="padding: 7px 10px; font-weight: 600;">${escapeHtml(name)}</td>
+                    <td style="padding: 7px 10px; text-align: center;">${info.qty}</td>
+                    <td style="padding: 7px 10px; text-align: right; font-weight: 700;">${formatCurrency(info.revenue)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        ${todayExpenses.length > 0 ? `
+          <div style="margin-bottom: 20px;">
+            <div style="font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; color: #44403C; margin-bottom: 8px;">Détail des Dépenses</div>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+              <thead>
+                <tr style="background: #1C1917; color: #F5F0EB; text-align: left;">
+                  <th style="padding: 8px 10px;">Libellé</th>
+                  <th style="padding: 8px 10px;">Heure</th>
+                  <th style="padding: 8px 10px; text-align: right;">Montant</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${todayExpenses.map((exp, idx) => `
+                  <tr style="background: ${idx % 2 === 0 ? '#FFFFFF' : '#FAF8F5'}; border-bottom: 1px solid #E7E5E4;">
+                    <td style="padding: 7px 10px;">${escapeHtml(exp.label)}</td>
+                    <td style="padding: 7px 10px;">${exp.timeStr}</td>
+                    <td style="padding: 7px 10px; text-align: right; font-weight: 700; color: #C95236;">− ${formatCurrency(exp.amount)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        <div>
+          <div style="font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; color: #44403C; margin-bottom: 8px;">Journal des Transactions (${todaySales.length})</div>
+          ${todaySales.length === 0 ? `<p style="font-size: 12px; color: #78716C;">Aucune transaction enregistrée aujourd'hui.</p>` : `
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+              <thead>
+                <tr style="background: #1C1917; color: #F5F0EB; text-align: left;">
+                  <th style="padding: 7px 8px;">N°</th>
+                  <th style="padding: 7px 8px;">Heure</th>
+                  <th style="padding: 7px 8px;">Service</th>
+                  <th style="padding: 7px 8px;">Articles</th>
+                  <th style="padding: 7px 8px;">Paiement</th>
+                  <th style="padding: 7px 8px; text-align: right;">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${todaySales.map((s, idx) => `
+                  <tr style="background: ${idx % 2 === 0 ? '#FFFFFF' : '#FAF8F5'}; border-bottom: 1px solid #E7E5E4;">
+                    <td style="padding: 6px 8px; font-weight: 700;">#${s.orderNum}</td>
+                    <td style="padding: 6px 8px;">${s.timeStr}</td>
+                    <td style="padding: 6px 8px;">${escapeHtml(s.orderType)}</td>
+                    <td style="padding: 6px 8px;">${escapeHtml(s.items.map(i => `${i.qty}× ${i.name}`).join(', '))}</td>
+                    <td style="padding: 6px 8px;">${escapeHtml(s.paymentMethod)}</td>
+                    <td style="padding: 6px 8px; text-align: right; font-weight: 700;">${formatCurrency(s.total)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `}
+        </div>
+      `;
+
+      if (typeof html2pdf !== 'undefined') {
+        const origText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span>Génération PDF...</span>';
+
+        const filename = `Rapport-${state.settings.cafeName.replace(/\s+/g, '_')}-${todayKey}.pdf`;
+        const opt = {
+          margin: [10, 10, 10, 10],
+          filename,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(pdfWrapper).save().then(() => {
+          btn.disabled = false;
+          btn.innerHTML = origText;
+          showToast('Rapport PDF téléchargé avec succès !');
+        }).catch(() => {
+          btn.disabled = false;
+          btn.innerHTML = origText;
+          window.print();
+        });
+      } else {
+        window.print();
+      }
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateHeaderUI();
+      switchTab('caisse');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      const searchInput = document.getElementById('posSearchInput');
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
+      searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+        renderProductGrid();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        state.searchQuery = '';
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        renderProductGrid();
+      });
+
+      document.querySelectorAll('.order-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.orderType = btn.dataset.orderType;
+          document.querySelectorAll('.order-type-btn').forEach(b => {
+            const active = b.dataset.orderType === state.orderType;
+            b.classList.toggle('active', active);
+            if (active) {
+              b.classList.add('btn-gold');
+              b.classList.remove('text-sand-400');
+            } else {
+              b.classList.remove('btn-gold');
+              b.classList.add('text-sand-400');
+            }
+          });
+          document.getElementById('tableFieldWrapper').classList.toggle('opacity-40', state.orderType === 'À emporter');
+        });
+      });
+      document.querySelector('.order-type-btn[data-order-type="Sur place"]').click();
+
+      document.getElementById('payCashBtn').addEventListener('click', () => completeCheckout('Espèces'));
+      document.getElementById('payCardBtn').addEventListener('click', () => completeCheckout('Carte'));
+      document.getElementById('clearCartBtn').addEventListener('click', () => {
+        if (state.cart.length === 0) return;
+        state.cart = [];
+        renderProductGrid();
+        renderCart();
+        showToast('Ticket vidé.');
+      });
+
+      document.getElementById('newProdPhotoInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          state.newProductPhotoBase64 = ev.target.result;
+          document.getElementById('newProdPhotoLabel').textContent = 'Prête ✓';
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('addProductForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newProdName').value.trim();
+        const category = document.getElementById('newProdCategory').value.trim();
+        const price = Number(document.getElementById('newProdPrice').value);
+        const cost = Number(document.getElementById('newProdCost').value) || 0;
+        const stock = Number(document.getElementById('newProdStock').value);
+        const threshold = Number(document.getElementById('newProdThreshold').value);
+        const icon = document.getElementById('newProdIcon').value;
+
+        if (!name || !category || price <= 0) return;
+
+        state.products.push({
+          id: 'p_' + Date.now(),
+          name,
+          category,
+          price,
+          cost,
+          stock,
+          initialStock: stock,
+          threshold,
+          icon,
+          photo: state.newProductPhotoBase64 || '',
+        });
+
+        state.newProductPhotoBase64 = '';
+        document.getElementById('newProdPhotoLabel').textContent = 'Photo';
+        e.target.reset();
+        document.getElementById('newProdThreshold').value = state.settings.defaultThreshold ?? 5;
+
+        saveState();
+        updateHeaderUI();
+        renderStockTable();
+        showToast(`Produit "${name}" ajouté au catalogue !`);
+      });
+
+      document.getElementById('stockFilterInput').addEventListener('input', renderStockTable);
+      document.getElementById('salesFilterPayment').addEventListener('change', renderSalesTable);
+      document.getElementById('salesFilterType').addEventListener('change', renderSalesTable);
+
+      document.getElementById('addExpenseForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const label = document.getElementById('expenseLabelInput').value.trim();
+        const amount = Number(document.getElementById('expenseAmountInput').value);
+        if (!label || amount <= 0) return;
+
+        state.expenses.unshift({
+          id: 'exp_' + Date.now(),
+          label,
+          amount,
+          dateKey: getTodayDateKey(),
+          timeStr: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        });
+
+        e.target.reset();
+        saveState();
+        renderDashboard();
+        showToast(`Dépense "${label}" (${formatCurrency(amount)}) enregistrée.`);
+      });
+
+      document.getElementById('settingsForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.settings.cafeName = document.getElementById('settingCafeName').value.trim() || 'Cafétéria';
+        state.settings.currency = document.getElementById('settingCurrency').value.trim() || 'DA';
+        state.settings.defaultThreshold = Math.max(0, Number(document.getElementById('settingDefaultThreshold').value) || 5);
+        document.getElementById('newProdThreshold').value = state.settings.defaultThreshold;
+        saveState();
+        updateHeaderUI();
+        showToast('Réglages enregistrés.');
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
+        const a = document.createElement('a');
+        a.href = dataStr;
+        a.download = `cafeteria-backup-${getTodayDateKey()}.json`;
+        a.click();
+        showToast('Sauvegarde JSON téléchargée.');
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            if (Array.isArray(imported.products)) {
+              state.settings = Object.assign(state.settings, imported.settings || {});
+              state.products = imported.products;
+              state.sales = imported.sales || [];
+              state.expenses = imported.expenses || [];
+              state.nextOrderNum = imported.nextOrderNum || 1;
+              saveState();
+              updateHeaderUI();
+              switchTab('caisse');
+              showToast('Sauvegarde importée avec succès !');
+            }
+          } catch (err) {
+            showToast('Fichier JSON invalide.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('resetAllDemoBtn').addEventListener('click', () => {
+        openCustomDialog({
+          title: 'Réinitialiser la démonstration ?',
+          bodyHtml: 'Les 9 produits par défaut seront restaurés et l’historique des ventes sera effacé.',
+          actions: [
+            { label: 'Annuler', className: 'px-4 py-2 rounded-xl bg-espresso-850 text-sand-400 text-xs font-bold' },
+            {
+              label: 'Réinitialiser',
+              className: 'px-4 py-2 rounded-xl bg-coral-500 text-white text-xs font-bold',
+              onClick: () => {
+                state.products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+                state.sales = [];
+                state.expenses = [];
+                state.nextOrderNum = 1;
+                state.cart = [];
+                saveState();
+                updateHeaderUI();
+                switchTab('caisse');
+                showToast('Données de démonstration restaurées.');
+              }
+            }
+          ]
+        });
+      });
+
+      const notifBtn = document.getElementById('notifBellBtn');
+      const notifDropdown = document.getElementById('notifDropdown');
+      notifBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        notifDropdown.classList.toggle('hidden');
+      });
+      document.getElementById('closeNotifBtn').addEventListener('click', () => notifDropdown.classList.add('hidden'));
+      document.addEventListener('click', (e) => {
+        if (!notifDropdown.contains(e.target) && e.target !== notifBtn) {
+          notifDropdown.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('openReportBtn').addEventListener('click', openReportModal);
+      document.getElementById('downloadReportPdfBtn').addEventListener('click', exportReportToPDF);
+      document.getElementById('closeReportModalBtn').addEventListener('click', () => {
+        document.getElementById('reportModal').classList.add('hidden');
+      });
+    });
+  </script>
+
+<script>
+(function () {
+  function init() {
+    var c = document.getElementById('newProdCost'), p = document.getElementById('newProdPrice'), g = document.getElementById('newProdProfit'), m = document.getElementById('newProdMargin');
+    if (!c || !p || !g) return;
+    var num = function (e) { var v = parseFloat(e.value); return isNaN(v) ? null : v; };
+    var r2 = function (v) { return Math.round(v * 100) / 100; };
+    function margin() { var pv = num(p), gv = num(g); m.textContent = (pv && pv > 0 && gv !== null) ? 'Marge ' + Math.round(gv / pv * 100) + ' %' : ''; }
+    p.addEventListener('input', function () { var pv = num(p); g.value = pv === null ? '' : r2(pv - (num(c) || 0)); margin(); });
+    g.addEventListener('input', function () { var gv = num(g); p.value = gv === null ? '' : r2((num(c) || 0) + gv); margin(); });
+    c.addEventListener('input', function () {
+      var cv = num(c) || 0;
+      if (num(p) !== null) g.value = r2(num(p) - cv);
+      else if (num(g) !== null) p.value = r2(cv + num(g));
+      margin();
+    });
+    document.getElementById('addProductForm').addEventListener('reset', function () { setTimeout(margin, 0); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+<div id="lockScreen" class="no-print" style="position:fixed;inset:0;z-index:100;background:#1b1b1b;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:100%;max-width:320px;text-align:center">
+    <div style="width:56px;height:56px;margin:0 auto 14px;border-radius:16px;background:#4a2f20;display:grid;place-items:center;font-size:28px">☕</div>
+    <h2 id="lkTitle" style="font-size:20px;font-weight:600"></h2>
+    <p id="lkSub" style="font-size:12px;color:#9a9a9a;margin:6px 0 20px"></p>
+    <form id="lkAct" class="hidden">
+      <input id="lkCode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" style="width:100%;text-align:center;letter-spacing:2px;padding:12px;border-radius:12px;background:#2b2b2b;border:1px solid #444;color:#f3f3f3;font-size:15px;outline:none">
+      <button type="submit" class="btn-gold" style="width:100%;margin-top:12px;padding:12px;border-radius:24px;font-weight:600;font-size:14px">Activer</button>
+    </form>
+    <div id="lkPadWrap">
+      <div id="lkDots" style="display:flex;justify-content:center;gap:14px;margin-bottom:22px"><i></i><i></i><i></i><i></i></div>
+      <div id="lkKeys" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;justify-items:center"></div>
+    </div>
+    <p id="lkMsg" style="min-height:18px;margin-top:16px;font-size:12px;color:#F28B72"></p>
+    <div style="margin-top:8px;display:flex;justify-content:center;gap:18px">
+      <button id="lkForgot" type="button" style="font-size:12px;color:#e8864a">PIN oublié ?</button>
+      <button id="lkCancel" type="button" class="hidden" style="font-size:12px;color:#9a9a9a">Annuler</button>
+    </div>
+  </div>
+</div>
+<style>
+  #lkDots i{width:14px;height:14px;border-radius:50%;border:2px solid #666;display:block;transition:.15s}
+  #lkDots i.on{background:#e07230;border-color:#e07230}
+  #lkKeys button{width:68px;height:68px;border-radius:50%;background:#2b2b2b;font-size:22px;font-weight:500;color:#f3f3f3;transition:background .15s}
+  #lkKeys button:active{background:#4a2f20}
+  #lkKeys button:disabled{opacity:.35}
+  #lkKeys .ph{width:68px;height:68px}
+  @keyframes lkshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  #lkDots.shake{animation:lkshake .35s}
+</style>
+<script>
+(function () {
+  const LK = 'cafeteria_pos_lock_v1';
+  // Empreintes SHA-256 des codes d'activation valides (voir README ci-dessous pour en générer d'autres)
+  const VALID = ["143eb82e886c48ce3448ae5e8490c7c6b6d50cd90be8fcd087d9ddc3e7b1f76d", "3a6da4be945e18e4b0380320d255779d1bdbbf119401f00373dd6aabc898ad23", "d3508e018ad4586f34e20c7e15e3e337ab8358deaaf616420fdee68b2527a5f8"];
+  const $ = id => document.getElementById(id);
+  const ov = $('lockScreen');
+  const cfg = { open: false };
+  let info = {}, mode = 'unlock', pin = '', first = '', fails = 0, busy = false, idleT = null, resetFlow = false;
+  try { info = JSON.parse(localStorage.getItem(LK)) || {}; } catch (e) { info = {}; }
+  const save = () => { try { localStorage.setItem(LK, JSON.stringify(info)); } catch (e) {} };
+  async function sha(s) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  const T = {
+    activate: ['Activation', 'Entrez votre code d’activation pour la première utilisation.'],
+    setpin: ['Créer un code PIN', 'Choisissez un code à 4 chiffres.'],
+    confirm: ['Confirmer le code PIN', 'Saisissez à nouveau le même code.'],
+    unlock: ['Application verrouillée', 'Entrez votre code PIN.'],
+    oldpin: ['Code PIN actuel', 'Saisissez votre code actuel pour le modifier.']
+  };
+  function dots() { document.querySelectorAll('#lkDots i').forEach((d, i) => d.classList.toggle('on', i < pin.length)); }
+  function msg(t) { $('lkMsg').textContent = t || ''; }
+  function setMode(m) {
+    mode = m; pin = ''; dots(); msg('');
+    $('lkTitle').textContent = T[m][0]; $('lkSub').textContent = T[m][1];
+    $('lkAct').classList.toggle('hidden', m !== 'activate');
+    $('lkPadWrap').classList.toggle('hidden', m === 'activate');
+    $('lkForgot').classList.toggle('hidden', !(m === 'unlock' || m === 'oldpin'));
+    $('lkCancel').classList.toggle('hidden', m === 'activate' || !cfg.open);
+    if (m === 'activate') setTimeout(() => $('lkCode').focus(), 50);
+  }
+  function show(m) { ov.style.display = 'flex'; setMode(m); }
+  function hide() { ov.style.display = 'none'; cfg.open = false; pin = ''; first = ''; fails = 0; armIdle(); }
+  function lockedUntil() { return Number(info.until || 0); }
+  function tickLock() {
+    const left = Math.ceil((lockedUntil() - Date.now()) / 1000);
+    const dis = left > 0;
+    document.querySelectorAll('#lkKeys button').forEach(b => b.disabled = dis);
+    if (dis) { msg('Trop d’essais. Réessayez dans ' + left + ' s.'); setTimeout(tickLock, 500); } else if ($('lkMsg').textContent.startsWith('Trop')) msg('');
+  }
+  async function done() {
+    if (busy) return; busy = true;
+    try {
+      if (mode === 'unlock' || mode === 'oldpin') {
+        const h = await sha((info.salt || '') + pin);
+        if (h === info.pinHash) { if (mode === 'oldpin') { cfg.open = true; setMode('setpin'); } else hide(); }
+        else fail();
+      } else if (mode === 'setpin') { first = pin; setMode('confirm'); }
+      else if (mode === 'confirm') {
+        if (pin === first) {
+          const salt = Array.from(crypto.getRandomValues(new Uint8Array(8))).map(x => x.toString(16)).join('');
+          info.salt = salt; info.pinHash = await sha(salt + pin); info.until = 0; save(); hide();
+        } else { shake(); setMode('setpin'); msg('Les codes ne correspondent pas.'); }
+      }
+    } catch (e) { msg('Erreur : contexte non sécurisé (HTTPS requis).'); }
+    busy = false;
+  }
+  function shake() { const d = $('lkDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); }
+  function fail() {
+    shake(); fails++; pin = ''; dots();
+    if (fails >= 5) { info.until = Date.now() + 30000; save(); fails = 0; tickLock(); } else msg('Code incorrect (' + fails + '/5).');
+  }
+  function press(d) {
+    if (lockedUntil() > Date.now() || busy || pin.length >= 4) return;
+    pin += d; dots();
+    if (pin.length === 4) setTimeout(done, 120);
+  }
+  const keys = $('lkKeys');
+  ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k => {
+    if (k === '') { const s = document.createElement('span'); s.className = 'ph'; keys.appendChild(s); return; }
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = k;
+    b.onclick = () => { if (k === '⌫') { pin = pin.slice(0, -1); dots(); } else press(k); };
+    keys.appendChild(b);
+  });
+  document.addEventListener('keydown', e => {
+    if (ov.style.display === 'none' || mode === 'activate') return;
+    if (/^[0-9]$/.test(e.key)) press(e.key);
+    else if (e.key === 'Backspace') { pin = pin.slice(0, -1); dots(); }
+  });
+  $('lkAct').addEventListener('submit', async e => {
+    e.preventDefault();
+    const norm = $('lkCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    try {
+      const h = await sha('cafeteria-pos|' + norm);
+      if (VALID.includes(h)) { info.activated = true; save(); $('lkCode').value = ''; setMode(resetFlow || !info.pinHash ? 'setpin' : 'unlock'); resetFlow = false; }
+      else { msg('Code d’activation invalide.'); shake(); }
+    } catch (err) { msg('Erreur : contexte non sécurisé (HTTPS requis).'); }
+  });
+  $('lkForgot').onclick = () => { resetFlow = true; show('activate'); $('lkCancel').classList.add('hidden'); $('lkForgot').classList.add('hidden'); msg('Saisissez le code d’activation pour réinitialiser le PIN.'); };
+  $('lkCancel').onclick = () => hide();
+  function armIdle() { clearTimeout(idleT); if (info.pinHash) idleT = setTimeout(window.lockNow, 5 * 60 * 1000); }
+  ['click', 'keydown', 'touchstart', 'mousemove'].forEach(ev => document.addEventListener(ev, () => { if (ov.style.display === 'none') armIdle(); }, { passive: true }));
+  window.lockNow = function () { if (!info.pinHash) return; cfg.open = false; show('unlock'); tickLock(); };
+  window.changePin = function () { if (!info.pinHash) return; cfg.open = true; show('oldpin'); tickLock(); };
+  document.addEventListener('DOMContentLoaded', () => { const b = $('lockBtn'); if (b) b.onclick = () => window.lockNow(); });
+  if (!info.activated) show('activate'); else if (!info.pinHash) show('setpin'); else { show('unlock'); tickLock(); }
+})();
+</script>
+</body>
+</html>
